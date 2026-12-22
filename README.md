@@ -19,7 +19,7 @@ In this repository, image features are extracted:
 
 Data is identical to the one used in [`steam-CLIP`][banner-repository-CLIP].
 
-It consists of **vertical** Steam banners (300x450 resolution), available for 29982 out of 48792 games, i.e. 61.4% of games.
+The historical `input` release, whose release record was created on **2021-09-29**, consists of **vertical** Steam banners (300x450 resolution), available for 29982 out of 48792 games, i.e. 61.4% of games. These figures describe that archived snapshot, not the current Steam catalog.
 
 ### Pre-processing
 
@@ -72,8 +72,38 @@ transform = pth_transforms.Compose([
 
 ## Usage
 
-Run [`match_steam_banners_with_DINO.ipynb`][match_steam_banners_with_DINO-notebook].
-[![Open In Colab][colab-badge]][match_steam_banners_with_DINO-notebook]
+The workflow now runs from the local `steam_dino` package with pinned dependencies and one centralized model configuration. It does not clone mutable branches, require manual source edits, use symlinks, or require GPU-only packages.
+
+### Install and test
+
+```bash
+python -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m unittest discover -s tests -v
+```
+
+On Windows, use `.venv\Scripts\python` instead of `.venv/bin/python`.
+
+### Extract features and find similar games
+
+Name banner images with numeric Steam app IDs, such as `570.jpg`, then run:
+
+```bash
+.venv/bin/python -m steam_dino extract \
+  --image-dir data/resized_vertical_steam_banners \
+  --output data/features.SimpleB16.npy \
+  --model SimpleB16 \
+  --device auto
+
+.venv/bin/python -m steam_dino search \
+  --features data/features.SimpleB16.npy \
+  --query-app-id 570 \
+  --k 10
+```
+
+Use `--device cpu` to force CPU execution. Feature extraction writes a sidecar JSON file with the complete configuration, ordered app IDs, DINO revision, and SHA-256 digest. Loading rejects stale, mismatched, or modified feature indexes.
+
+Run [`match_steam_banners_with_DINO.ipynb`](match_steam_banners_with_DINO.ipynb) for the complete notebook workflow, including a real-image smoke test, unique games, export, evaluation, and benchmarking. See [the reproducibility guide](docs/reproducibility.md) for all CLI commands and checksum verification, and [the evaluation guide](docs/evaluation.md) for Recall@k, MRR, and runtime/memory comparisons.
 
 ## Results
 
@@ -85,7 +115,9 @@ Results were obtained in different settings identified by a suffix, e.g. `Comple
 If we look for trucks in banners similar to *Euro Truck Simulator 2*'s banner, results are:
 - similar for `Simple` and `Complex`,
 - more satisfactory with `B16` and `S8`, compared to `B8` or `S16`,
-- slightly more satisfacfory with `B16` compared to `S8`.
+- slightly more satisfactory with `B16` compared to `S8`.
+
+The original ranking below is qualitative. Use [the evaluation guide](docs/evaluation.md) to produce comparable Recall@k, MRR, runtime, and memory measurements from labeled queries.
 
 Qualitatively, I would rank the strategies, starting with the most satisfactory one:
 1) `SimpleB16`
@@ -207,7 +239,6 @@ Other strategies for the creation of the image embedding would include:
 <!-- Definitions -->
 
 [wiki-cover]: <https://github.com/woctezuma/steam-DINO/wiki/img/illustration.jpg>
-[match_steam_banners_with_DINO-notebook]: <https://colab.research.google.com/github/woctezuma/steam-DINO/blob/main/match_steam_banners_with_DINO.ipynb>
 
 [issue-feature-extraction]: <https://github.com/facebookresearch/dino/issues/72>
 [resize]: <https://pytorch.org/vision/main/generated/torchvision.transforms.Resize.html>
@@ -230,5 +261,3 @@ Other strategies for the creation of the image embedding would include:
 [dino-copy-detection]: <https://github.com/facebookresearch/dino/blob/main/eval_copy_detection.py>
 [dino-image-retrieval]: <https://github.com/facebookresearch/dino/blob/ba9edd18db78a99193005ef991e04d63984b25a8/eval_image_retrieval.py#L106-L109>
 [dino-knn]: <https://github.com/facebookresearch/dino/blob/main/eval_knn.py>
-
-[colab-badge]: <https://colab.research.google.com/assets/colab-badge.svg>
